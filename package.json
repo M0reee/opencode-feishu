@@ -1,0 +1,44 @@
+{
+  "name": "opencode-feishu",
+  "version": "0.1.0",
+  "description": "OpenCode 飞书插件 — 通过飞书消息布置任务，任务完成后自动回复结果",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "npx esbuild src/index.ts --bundle --outfile=dist/index.js --format=esm --platform=node --packages=external && tsc --emitDeclarationOnly",
+    "clean": "rm -rf dist",
+    "prepublishOnly": "npm run clean && npm run build",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "opencode",
+    "plugin",
+    "feishu",
+    "lark",
+    "飞书",
+    "chatbot",
+    "websocket"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@larksuiteoapi/node-sdk": "^1.24.0"
+  },
+  "peerDependencies": {
+    "@opencode-ai/plugin": ">=1.0.0"
+  },
+  "devDependencies": {
+    "@opencode-ai/plugin": "^1.2.24",
+    "typescript": "^5.8.0",
+    "bun-types": "latest"
+  }
+}
