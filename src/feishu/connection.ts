@@ -5,6 +5,11 @@
 import * as Lark from "@larksuiteoapi/node-sdk";
 import type { FeishuConfig } from "../config.js";
 
+/** 图片信息（从飞书消息中提取） */
+export interface FeishuImageInfo {
+  /** 图片 key，用于下载 */
+  imageKey: string;
+}
 /** 解析后的飞书消息 */
 export interface FeishuMessage {
   /** 消息 ID */
@@ -19,6 +24,8 @@ export interface FeishuMessage {
   chatType: "p2p" | "group";
   /** 消息中提到的用户（@） */
   mentions?: Array<{ id: string; name: string }>;
+  /** 消息中的图片列表 */
+  images?: FeishuImageInfo[];
 }
 
 /** 消息事件处理回调 */
@@ -126,6 +133,8 @@ export class FeishuConnection {
     let text = "";
     const msgType: string = message.message_type || "";
 
+    // 解析图片信息
+    const images: FeishuImageInfo[] = [];
     if (msgType === "text") {
       try {
         const content = JSON.parse(message.content || "{}");
@@ -133,8 +142,45 @@ export class FeishuConnection {
       } catch {
         text = message.content || "";
       }
+    } else if (msgType === "image") {
+      // 纯图片消息：{"image_key": "img_v3_..."}
+      try {
+        const content = JSON.parse(message.content || "{}");
+        if (content.image_key) {
+          images.push({ imageKey: content.image_key });
+        }
+      } catch {
+        // 解析失败则忽略图片
+      }
+      // 图片消息没有文本，设置默认提示
+      text = "请分析这张图片";
+    } else if (msgType === "post") {
+      // 富文本消息：提取文本和图片
+      try {
+        const content = JSON.parse(message.content || "{}");
+        const lang = content.zh_cn || content.en_us || Object.values(content)[0] as any;
+        if (lang?.content && Array.isArray(lang.content)) {
+          const textParts: string[] = [];
+          if (lang.title) textParts.push(lang.title);
+          for (const line of lang.content) {
+            if (!Array.isArray(line)) continue;
+            for (const elem of line) {
+              if (elem.tag === "text" && elem.text) {
+                textParts.push(elem.text);
+              } else if (elem.tag === "img" && elem.image_key) {
+                images.push({ imageKey: elem.image_key });
+              }
+            }
+          }
+          text = textParts.join(" ").trim();
+        }
+      } catch {
+        text = "";
+      }
+      if (!text && images.length > 0) {
+        text = "请分析这些图片";
+      }
     } else {
-      // 暂时只处理文本消息
       console.log(`[opencode-feishu] 暂不支持的消息类型: ${msgType}`);
       return null;
     }
@@ -142,7 +188,7 @@ export class FeishuConnection {
     // 去掉 @机器人 的文本
     text = text.replace(/@_user_\d+/g, "").trim();
 
-    if (!text) return null;
+    if (!text && images.length === 0) return null;
 
     // 解析 mentions
     const mentions: Array<{ id: string; name: string }> = [];
@@ -161,6 +207,7 @@ export class FeishuConnection {
       chatId,
       chatType,
       mentions: mentions.length > 0 ? mentions : undefined,
+      images: images.length > 0 ? images : undefined,
     };
   }
 }

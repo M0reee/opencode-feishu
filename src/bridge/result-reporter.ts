@@ -1,5 +1,5 @@
 import type { SessionManager, TaskInfo } from "./session-manager.js";
-import { FeishuSender, buildTaskResultCard, buildErrorCard } from "../feishu/sender.js";
+import type { FeishuSender } from "../feishu/sender.js";
 
 export class ResultReporter {
   private sessionMgr: SessionManager;
@@ -17,33 +17,28 @@ export class ResultReporter {
     try {
       const summary = await this.buildSummary(task);
       const diff = await this.getDiffStats(sessionId);
+      const durationStr = formatDuration(Date.now() - task.startTime);
 
-      const card = buildTaskResultCard({
-        sessionId,
-        directory: task.directory,
-        duration: Date.now() - task.startTime,
-        summary,
-        filesChanged: diff?.files,
-        additions: diff?.additions,
-        deletions: diff?.deletions,
-      });
+      let text = `🎉 任务已完成\n\n耗时: ${durationStr}`;
+      if (diff) {
+        text += ` | 文件变更: ${diff.files} | +${diff.additions} / -${diff.deletions}`;
+      }
+      text += `\n\n${summary}`;
 
-      await this.sender.sendCard(task.chatId, card);
+      await this.sender.sendText(task.chatId, text);
     } catch (err) {
       console.error("[opencode-feishu] 报告任务结果失败:", err);
-      const errorCard = buildErrorCard(sessionId, String(err));
-      await this.sender.sendCard(task.chatId, errorCard);
+      await this.sender.sendText(task.chatId, `❌ 任务结果获取失败: ${err}`);
     } finally {
-      this.sessionMgr.removeTask(sessionId);
+      // 不删除 task 追踪，保持 session 可复用
+      // 用户发 /new 时才清除
     }
   }
 
   async reportError(sessionId: string, error: string): Promise<void> {
     const task = this.sessionMgr.getTask(sessionId);
     if (!task) return;
-
-    const card = buildErrorCard(sessionId, error);
-    await this.sender.sendCard(task.chatId, card);
+    await this.sender.sendText(task.chatId, `❌ 任务出错\n\nSession: ${sessionId}\n${error}`);
     this.sessionMgr.removeTask(sessionId);
   }
 
@@ -101,4 +96,16 @@ export class ResultReporter {
       return null;
     }
   }
+}
+
+/** 格式化时长 */
+function formatDuration(ms: number): string {
+  const seconds = Math.floor(ms / 1000);
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  const remainSeconds = seconds % 60;
+  if (minutes < 60) return `${minutes}m ${remainSeconds}s`;
+  const hours = Math.floor(minutes / 60);
+  const remainMinutes = minutes % 60;
+  return `${hours}h ${remainMinutes}m`;
 }

@@ -1,7 +1,7 @@
 import type { FeishuMessage } from "../feishu/connection.js";
 
 export interface ParsedCommand {
-  type: "dir" | "new" | "status" | "abort" | "help" | "opencode_command";
+  type: "dir" | "new" | "status" | "abort" | "help" | "model" | "sessions" | "session" | "opencode_command";
   args: string;
 }
 
@@ -18,6 +18,9 @@ const COMMAND_MAP: Record<string, ParsedCommand["type"]> = {
   "/status": "status",
   "/abort": "abort",
   "/help": "help",
+  "/model": "model",
+  "/sessions": "sessions",
+  "/session": "session",
 };
 
 // opencode 原生命令，透传给 session.command()

@@ -77,12 +77,23 @@ export class SessionManager {
     return task;
   }
 
-  async sendPrompt(sessionId: string, text: string): Promise<void> {
+  /** 发送 prompt，支持可选的图片附件 */
+  async sendPrompt(
+    sessionId: string,
+    text: string,
+    files?: Array<{ type: "file"; mime: string; url: string; filename?: string }>,
+  ): Promise<void> {
+    const parts: Array<{ type: string; text?: string; mime?: string; url?: string; filename?: string }> = [
+      { type: "text", text },
+    ];
+    if (files) {
+      for (const f of files) {
+        parts.push(f);
+      }
+    }
     await this.client.session.promptAsync({
       path: { id: sessionId },
-      body: {
-        parts: [{ type: "text", text }],
-      },
+      body: { parts } as any,
     });
   }
 
@@ -112,5 +123,72 @@ export class SessionManager {
       path: { id: sessionId },
     });
     return result.data;
+  }
+
+  /** 列出所有 opencode sessions */
+  async listSessions(): Promise<Array<{ id: string; title: string; created: number; updated: number }>> {
+    const result = await this.client.session.list();
+    const sessions = (result.data ?? []) as any[];
+    return sessions.map((s: any) => ({
+      id: s.id,
+      title: s.title || '(无标题)',
+      created: s.time?.created ?? 0,
+      updated: s.time?.updated ?? 0,
+    })).sort((a, b) => b.updated - a.updated);
+  }
+
+  /** 将指定 session 设为用户当前活跃 session */
+  switchSession(userId: string, sessionId: string, chatId: string, messageId: string): TaskInfo {
+    // 移除旧的追踪
+    const old = this.getActiveSessionForUser(userId);
+    if (old) this.tasks.delete(old.sessionId);
+
+    const task: TaskInfo = {
+      sessionId,
+      senderId: userId,
+      chatId,
+      messageId,
+      directory: this.getUserDir(userId),
+      startTime: Date.now(),
+      text: '(已切换会话)',
+    };
+    this.tasks.set(sessionId, task);
+    return task;
+  }
+
+  /** 列出所有可用模型 */
+  async listModels(): Promise<Array<{ providerID: string; modelID: string; name: string }>> {
+    const result = await this.client.provider.list();
+    const data = result.data as any;
+    const models: Array<{ providerID: string; modelID: string; name: string }> = [];
+    const providers = data?.all ?? [];
+    for (const p of providers) {
+      if (!p.models) continue;
+      for (const [modelKey, modelInfo] of Object.entries(p.models) as any) {
+        models.push({
+          providerID: p.id,
+          modelID: modelKey,
+          name: modelInfo.name || modelKey,
+        });
+      }
+    }
+    return models;
+  }
+
+  /** 获取当前模型 */
+  async getCurrentModel(): Promise<{ providerID: string; modelID: string } | null> {
+    const result = await this.client.app.agents();
+    const agents = (result.data ?? []) as any[];
+    const primary = agents.find((a: any) => a.mode === 'primary' && a.model);
+    return primary?.model ?? null;
+  }
+
+  /** 切换模型（更新 config） */
+  async switchModel(providerID: string, modelID: string): Promise<void> {
+    await this.client.config.update({
+      body: {
+        model: `${providerID}/${modelID}`,
+      } as any,
+    });
   }
 }
