@@ -62,17 +62,17 @@ export FEISHU_PLUGIN_APP_SECRET="xxxxxxxxxxxxxxxxxx"
 
 1. 打开 [飞书开放平台](https://open.feishu.cn/app)，创建企业自建应用
 2. 进入 **机器人** 页面，启用机器人能力
-3. 进入应用的 **事件订阅** 页面：
+3. 获取 App ID 和 App Secret 配置到环境变量
+4. 进入应用的 **事件订阅** 页面：
    - 请求方式选择 **使用长连接接收事件**（WebSocket 模式）
-4. 添加事件订阅：
+5. 添加事件订阅：
    - `im.message.receive_v1` — 接收消息
-5. 进入 **权限管理**，开通以下权限：
+6. 进入 **权限管理**，开通以下权限：
    - `im:message` — 获取与发送消息
    - `im:message:send_as_bot` — 以应用身份发消息
    - `im:resource` — 读取消息中的资源（图片下载需要）
    - `im:message.p2p_msg:readonly` — 读取用户发给机器人的单聊消息
-6. 发布应用版本，等待管理员审批
-7. 获取 App ID 和 App Secret 配置到环境变量
+7. 发布应用版本，等待管理员审批
 
 ## 完整配置参考
 
@@ -149,7 +149,3 @@ npm run build
 # 清理
 npm run clean
 ```
-
-## License
-
-MIT
