@@ -67,11 +67,31 @@ export FEISHU_PLUGIN_APP_SECRET="xxxxxxxxxxxxxxxxxx"
    - 请求方式选择 **使用长连接接收事件**（WebSocket 模式）
 5. 添加事件订阅：
    - `im.message.receive_v1` — 接收消息
-6. 进入 **权限管理**，开通以下权限：
-   - `im:message` — 获取与发送消息
-   - `im:message:send_as_bot` — 以应用身份发消息
-   - `im:resource` — 读取消息中的资源（图片下载需要）
-   - `im:message.p2p_msg:readonly` — 读取用户发给机器人的单聊消息
+6. 进入 **权限管理**，批量处理 - 批量导入权限：
+   ```json
+   {
+     "scopes": {
+       "tenant": [
+         "cardkit:card:read",
+         "cardkit:card:write",
+         "cardkit:template:read",
+         "im:message",
+         "im:message.p2p_msg:readonly",
+         "im:message:send_as_bot",
+         "im:resource"
+       ],
+       "user": []
+     }
+   }
+   ```
+   > 💡 批量导入后如需手动添加，权限列表如下（卡片权限 `cardkit:*` 用于发送任务结果卡片，不可或缺）：
+   > - `cardkit:card:read` — 读取卡片
+   > - `cardkit:card:write` — 发送/更新卡片
+   > - `cardkit:template:read` — 读取卡片模板
+   > - `im:message` — 获取与发送消息
+   > - `im:message:send_as_bot` — 以应用身份发消息
+   > - `im:resource` — 读取消息中的资源（图片下载需要）
+   > - `im:message.p2p_msg:readonly` — 读取用户发给机器人的单聊消息
 7. 发布应用版本，等待管理员审批
 
 ## 完整配置参考
